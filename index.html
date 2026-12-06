@@ -7,8 +7,8 @@
   <meta name="description" content="Tharsis Orbital is a fictional voyage around Mars aboard the twelve-guest Halcyon.">
   <title>Tharsis Orbital — The red planet, from the window seat</title>
   <link rel="icon" href="media/tharsis-mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="site.css">
-  <script src="site.js" defer></script>
+  <link rel="stylesheet" href="site.css?v=orbit-layers">
+  <script src="site.js?v=orbit-layers" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -38,11 +38,15 @@
 
       <figure class="viewport" id="viewport" aria-label="The view of Mars from the Halcyon observation lounge">
         <div class="window-media" aria-hidden="true">
-          <picture>
+          <picture class="window-cabin">
             <source media="(max-width: 700px)" srcset="media/mars-poster-mobile.jpg">
             <img src="media/mars-poster.jpg" alt="" fetchpriority="high">
           </picture>
-          <video id="orbit-video" muted playsinline loop preload="none" disablepictureinpicture></video>
+          <div class="window-aperture">
+            <div class="window-drift">
+              <div class="window-planet"></div>
+            </div>
+          </div>
         </div>
         <figcaption class="viewport-label">
           <span class="signal" aria-hidden="true"></span>
@@ -58,7 +62,7 @@
           <p>Eleven days in low Mars orbit aboard the Halcyon. Twelve guests. One panoramic window.</p>
           <div class="actions">
             <a class="button button-primary" href="#request">Reserve a window <span aria-hidden="true">↗</span></a>
-            <a class="button button-watch" id="approach-link" href="media/mars-orbit.mp4"><span class="play-icon" aria-hidden="true"></span> Watch the approach</a>
+            <a class="button button-watch" id="approach-link" href="media/mars-orbit.mp4?v=orbit-layers"><span class="play-icon" aria-hidden="true"></span> Watch the approach</a>
           </div>
           <a class="scroll-link" href="#voyages">Explore the voyage <span aria-hidden="true">↓</span></a>
         </div>

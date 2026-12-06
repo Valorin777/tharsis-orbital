@@ -1,9 +1,10 @@
 (() => {
   const viewport = document.getElementById("viewport");
-  const orbitVideo = document.getElementById("orbit-video");
   const motionToggle = document.getElementById("motion-toggle");
   const motionLabel = motionToggle.querySelector("[data-motion-label]");
-  const windowMedia = viewport.querySelector(".window-media");
+  const aperture = viewport.querySelector(".window-aperture");
+  const drift = viewport.querySelector(".window-drift");
+  const planet = viewport.querySelector(".window-planet");
   const altitude = document.getElementById("alt");
   const velocity = document.getElementById("vel");
   const approachLink = document.getElementById("approach-link");
@@ -15,107 +16,92 @@
 
   let inViewport = !("IntersectionObserver" in window);
   let manuallyPaused = false;
-  let playbackBlocked = false;
-  let currentSource = "";
-  let playAttempt = 0;
-
-  function showMotionState() {
-    const paused = manuallyPaused || playbackBlocked;
-    motionToggle.hidden = reducedMotion.matches;
-    motionToggle.setAttribute("aria-pressed", String(paused));
-    motionLabel.textContent = paused ? "Play view" : "Pause view";
-  }
+  let sceneReady = false;
+  let sceneRequest = 0;
+  let telemetryTimer;
 
   function resetDrift() {
-    windowMedia.style.removeProperty("--drift-x");
-    windowMedia.style.removeProperty("--drift-y");
+    drift.style.removeProperty("--drift-x");
+    drift.style.removeProperty("--drift-y");
   }
 
-  function syncOrbit() {
-    const attempt = ++playAttempt;
-    const source = mobile.matches ? "media/mars-orbit-portrait.mp4" : "media/mars-orbit.mp4";
-    showMotionState();
+  function updateTelemetry() {
+    const elapsed = performance.now() / 1000;
+    altitude.textContent = (412.0 + Math.sin(elapsed * 0.53) * 1.4).toFixed(1);
+    velocity.textContent = (3.412 + Math.cos(elapsed * 0.39) * 0.007).toFixed(3);
+  }
 
-    if (reducedMotion.matches || (currentSource && currentSource !== source)) {
-      orbitVideo.classList.remove("is-playing");
-      resetDrift();
-      if (currentSource) {
-        currentSource = "";
-        orbitVideo.removeAttribute("src");
-        orbitVideo.load();
-      }
+  function syncMotion() {
+    const available = sceneReady && !reducedMotion.matches;
+    const moving = available && inViewport && !document.hidden &&
+      !approachDialog.open && !manuallyPaused;
+    viewport.classList.toggle("scene-ready", available);
+    viewport.classList.toggle("is-moving", moving);
+    motionToggle.hidden = !available;
+    motionToggle.setAttribute("aria-pressed", String(manuallyPaused));
+    motionLabel.textContent = manuallyPaused ? "Play view" : "Pause view";
+
+    if (moving && telemetryTimer === undefined) {
+      telemetryTimer = window.setInterval(updateTelemetry, 1000);
+    } else if (!moving && telemetryTimer !== undefined) {
+      window.clearInterval(telemetryTimer);
+      telemetryTimer = undefined;
     }
+  }
 
-    if (reducedMotion.matches || !inViewport || document.hidden || approachDialog.open ||
-        manuallyPaused || playbackBlocked) {
-      orbitVideo.pause();
+  async function loadWindowScene() {
+    const request = ++sceneRequest;
+    sceneReady = false;
+    resetDrift();
+    syncMotion();
+    if (reducedMotion.matches) return;
+
+    const suffix = mobile.matches ? "-mobile" : "";
+    const mask = `media/window-mask${suffix}.png`;
+    const plate = `media/mars-plate${suffix}.jpg`;
+
+    try {
+      await Promise.all([mask, plate].map((src) => {
+        const image = new Image();
+        image.src = src;
+        return image.decode();
+      }));
+    } catch {
+      // The fixed cabin image remains visible if either motion layer fails.
       return;
     }
 
-    if (currentSource !== source || orbitVideo.error) {
-      orbitVideo.classList.remove("is-playing");
-      currentSource = source;
-      orbitVideo.src = source;
-    }
-
-    orbitVideo.play().catch((error) => {
-      if (attempt !== playAttempt || error.name === "AbortError") return;
-      playbackBlocked = true;
-      showMotionState();
-    });
-  }
-
-  orbitVideo.addEventListener("playing", () => {
-    if (!reducedMotion.matches && !orbitVideo.paused) orbitVideo.classList.add("is-playing");
-  });
-  orbitVideo.addEventListener("error", () => {
-    if (!currentSource) return;
-    orbitVideo.classList.remove("is-playing");
-    playbackBlocked = true;
-    showMotionState();
-  });
-
-  if (altitude && velocity) {
-    let lastUpdate = 0;
-    orbitVideo.addEventListener("timeupdate", () => {
-      if (orbitVideo.paused || reducedMotion.matches) return;
-      const now = performance.now();
-      if (now - lastUpdate < 1000) return;
-      const elapsed = now / 1000;
-      altitude.textContent = (412.0 + Math.sin(elapsed * 0.53) * 1.4).toFixed(1);
-      velocity.textContent = (3.412 + Math.cos(elapsed * 0.39) * 0.007).toFixed(3);
-      lastUpdate = now;
-    });
+    if (request !== sceneRequest) return;
+    aperture.style.setProperty("--window-mask", `url("${mask}")`);
+    planet.style.setProperty("--planet-plate", `url("${plate}")`);
+    sceneReady = true;
+    syncMotion();
   }
 
   motionToggle.addEventListener("click", () => {
-    manuallyPaused = !(manuallyPaused || playbackBlocked);
-    playbackBlocked = false;
+    manuallyPaused = !manuallyPaused;
     if (manuallyPaused) resetDrift();
-    syncOrbit();
+    syncMotion();
   });
-  reducedMotion.addEventListener("change", syncOrbit);
-  mobile.addEventListener("change", () => {
-    playbackBlocked = false;
-    syncOrbit();
-  });
-  document.addEventListener("visibilitychange", syncOrbit);
+  reducedMotion.addEventListener("change", loadWindowScene);
+  mobile.addEventListener("change", loadWindowScene);
+  document.addEventListener("visibilitychange", syncMotion);
 
   if ("IntersectionObserver" in window) {
     const observer = new IntersectionObserver(([entry]) => {
       inViewport = entry.isIntersecting;
-      syncOrbit();
+      syncMotion();
     });
     observer.observe(viewport);
   }
 
   viewport.addEventListener("pointermove", (event) => {
-    if (manuallyPaused || reducedMotion.matches || !finePointer.matches || event.pointerType === "touch") return;
+    if (!viewport.classList.contains("is-moving") || !finePointer.matches || event.pointerType === "touch") return;
     const bounds = viewport.getBoundingClientRect();
     const x = (0.5 - (event.clientX - bounds.left) / bounds.width) * 10;
     const y = (0.5 - (event.clientY - bounds.top) / bounds.height) * 7;
-    windowMedia.style.setProperty("--drift-x", `${x.toFixed(2)}px`);
-    windowMedia.style.setProperty("--drift-y", `${y.toFixed(2)}px`);
+    drift.style.setProperty("--drift-x", `${x.toFixed(2)}px`);
+    drift.style.setProperty("--drift-y", `${y.toFixed(2)}px`);
   });
   viewport.addEventListener("pointerleave", resetDrift);
   finePointer.addEventListener("change", resetDrift);
@@ -129,7 +115,7 @@
       event.preventDefault();
       if (approachDialog.open) return;
       approachDialog.showModal();
-      syncOrbit();
+      syncMotion();
       if (!approachVideo.hasAttribute("src") && !approachVideo.querySelector("source")) {
         approachVideo.src = approachLink.href;
       }
@@ -155,7 +141,7 @@
     approachDialog.addEventListener("close", () => {
       approachVideo.pause();
       approachLink.focus({ preventScroll: true });
-      syncOrbit();
+      syncMotion();
     });
   }
 
@@ -238,5 +224,5 @@
   });
 
   document.documentElement.classList.add("is-enhanced");
-  syncOrbit();
+  loadWindowScene();
 })();

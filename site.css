@@ -119,27 +119,46 @@ section[id] { scroll-margin-top: 24px; }
   height: clamp(245px, calc(100svh - 415px), 580px);
   margin: -3px auto 0;
   isolation: isolate;
+  overflow: clip;
 }
 .window-media {
   position: absolute;
   inset: 0 calc(var(--edge) * .52);
   overflow: hidden;
-  transform: translate3d(var(--drift-x, 0), var(--drift-y, 0), 0);
-  transition: transform 1.25s var(--ease);
+  filter: saturate(.9);
   mask-image: radial-gradient(ellipse 66% 72% at 50% 46%, black 57%, transparent 100%);
 }
-.viewport { overflow: clip; }
-.window-media img,
-.window-media video {
+.window-cabin img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: fill;
-  filter: saturate(.9);
 }
-.window-media video { opacity: 0; transition: opacity 850ms var(--ease); }
-.window-media video.is-playing { opacity: 1; }
+.window-aperture,
+.window-drift,
+.window-planet {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.window-aperture {
+  opacity: 0;
+  mask: var(--window-mask, none) center / 100% 100% no-repeat;
+}
+.scene-ready .window-aperture {
+  opacity: 1;
+  transition: opacity 850ms var(--ease);
+}
+.window-drift {
+  transform: translate3d(var(--drift-x, 0), var(--drift-y, 0), 0);
+  transition: transform 1.25s var(--ease);
+}
+.window-planet {
+  background: var(--planet-plate, none) center / 100% 100% no-repeat;
+  animation: orbit-pass 20s ease-in-out infinite paused;
+}
+.is-moving .window-planet { animation-play-state: running; }
 .viewport::after {
   content: "";
   position: absolute;
@@ -321,6 +340,10 @@ h2 { font-size: clamp(42px, 6.7vw, 102px); line-height: .96; letter-spacing: -.0
   0%, 100% { box-shadow: 0 0 4px #fa79498c; }
   50% { box-shadow: 0 0 12px #fa7949e0; }
 }
+@keyframes orbit-pass {
+  0%, 100% { transform: translate3d(-1.6%, -.18%, 0) scale(1.05); }
+  50% { transform: translate3d(1.6%, .18%, 0) scale(1.05); }
+}
 .hero-intro { animation: arrive 850ms var(--ease) both; }
 .season .signal { animation: signal 3s ease-in-out infinite; }
 @media (max-width: 980px) {
@@ -373,7 +396,9 @@ h2 { font-size: clamp(42px, 6.7vw, 102px); line-height: .96; letter-spacing: -.0
   .hero h1 span { font-size: .55em; }
   .viewport { height: clamp(290px, calc(100svh - 400px), 530px); margin-top: -5px; }
   .window-media { inset: 0; mask-image: radial-gradient(ellipse 68% 71% at 50% 46%, black 58%, transparent 100%); }
-  .window-media img, .window-media video { object-fit: contain; }
+  .window-cabin img { object-fit: contain; }
+  .window-aperture { mask-size: contain; }
+  .window-planet { background-size: contain; }
   .viewport::after { background: linear-gradient(180deg, var(--bg), transparent 14%, transparent 79%, var(--bg)); }
   .viewport-label, .motion-button { bottom: 8px; font-size: 9px; padding-inline: 7px; }
   .viewport-label { transform: none; }
@@ -408,4 +433,5 @@ h2 { font-size: clamp(42px, 6.7vw, 102px); line-height: .96; letter-spacing: -.0
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  .window-aperture { visibility: hidden; }
 }
